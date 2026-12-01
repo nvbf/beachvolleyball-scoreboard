@@ -166,6 +166,17 @@ const demoUpcomingMatches: AdminMatch[] = [
   },
 ];
 
+const DEFAULT_OVERLAY_WIDTH = 1920;
+const DEFAULT_OVERLAY_HEIGHT = 1080;
+
+const parseDimension = (value: string | null, fallback: number): number => {
+  if (value === null) {
+    return fallback;
+  }
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
 export default function TournamentOverlay() {
   const location = useLocation();
   const [fetchedMatches, setFetchedMatches] = useState(false);
@@ -180,6 +191,12 @@ export default function TournamentOverlay() {
   const isDemoMode = tournamentSlug === "demo";
   const courtID = queryParams.get("courtId");
   const noDate = queryParams.get('noDate');
+  const overlayWidth = parseDimension(queryParams.get("width"), DEFAULT_OVERLAY_WIDTH);
+  const overlayHeight = parseDimension(queryParams.get("height"), DEFAULT_OVERLAY_HEIGHT);
+  // The layout is designed for 1920x1080; scale it uniformly to fit the requested resolution.
+  const overlayScale = Math.min(overlayWidth / DEFAULT_OVERLAY_WIDTH, overlayHeight / DEFAULT_OVERLAY_HEIGHT);
+  const overlayOffsetX = (overlayWidth - DEFAULT_OVERLAY_WIDTH * overlayScale) / 2;
+  const overlayOffsetY = (overlayHeight - DEFAULT_OVERLAY_HEIGHT * overlayScale) / 2;
 
   const dispatch = useDispatch();
   let db = getFirestore(import.meta.env.VITE_FIREBASE_DATABASE)
@@ -309,10 +326,22 @@ export default function TournamentOverlay() {
         position: "absolute",
         top: "0",
         left: "0",
-        right: "0",
+        width: `${overlayWidth}px`,
+        height: `${overlayHeight}px`,
+        overflow: "hidden",
+        backgroundColor: 'rgba(0, 0, 0, 0)',
+      }}
+    >
+    <div
+      style={{
+        position: "absolute",
+        top: "0",
+        left: "0",
         backgroundColor: 'rgba(0, 0, 0, 0)',
         textAlign: "center",
-        width: '1920px', height: '1080px'
+        width: `${DEFAULT_OVERLAY_WIDTH}px`, height: `${DEFAULT_OVERLAY_HEIGHT}px`,
+        transformOrigin: "top left",
+        transform: `translate(${overlayOffsetX}px, ${overlayOffsetY}px) scale(${overlayScale})`,
       }}
     >
       {/* ── Live scoreboard ── */}
@@ -468,6 +497,7 @@ export default function TournamentOverlay() {
           </Grid>
         ))}
       </Grid>}
+    </div>
     </div>
   );
 }
