@@ -10,6 +10,7 @@ import { TeamType } from "../components/types";
 import { getInitials } from "../util/names";
 import { fetchMatchesRequest, updateMatch } from "../store/tournamentAdmin/reducer";
 import { timestampToStringHours } from "../util/time";
+import OverlayUrlBuilder, { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH } from "../components/overlayBuilder/OverlayUrlBuilder";
 
 const normalizeColor = (value: unknown): string => {
   if (typeof value !== "string") {
@@ -166,9 +167,6 @@ const demoUpcomingMatches: AdminMatch[] = [
   },
 ];
 
-const DEFAULT_OVERLAY_WIDTH = 1920;
-const DEFAULT_OVERLAY_HEIGHT = 1080;
-
 const parseDimension = (value: string | null, fallback: number): number => {
   if (value === null) {
     return fallback;
@@ -178,6 +176,15 @@ const parseDimension = (value: string | null, fallback: number): number => {
 };
 
 export default function TournamentOverlay() {
+  const location = useLocation();
+  // Without any query params, show a helper for building the overlay URL.
+  if (new URLSearchParams(location.search).toString() === "") {
+    return <OverlayUrlBuilder />;
+  }
+  return <TournamentOverlayView />;
+}
+
+function TournamentOverlayView() {
   const location = useLocation();
   const [fetchedMatches, setFetchedMatches] = useState(false);
   const [createdCallbacks, setCreatedCallbacks] = useState(false);
