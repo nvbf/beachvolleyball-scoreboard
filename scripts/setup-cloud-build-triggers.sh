@@ -26,6 +26,7 @@ SITE_BETA="osvb-scoreboard-beta"             # Firebase Hosting site for beta
 SITE_PROD="$PROJECT_ID"                     # default site = project ID
 
 BACKEND_URL_DEV="https://tournament-sync-dev-104889733361.europe-west1.run.app"
+BACKEND_URL_BETA="https://tournament-sync-beta-104889733361.europe-west1.run.app"
 BACKEND_URL_PROD="https://tournament-sync-prod-104889733361.europe-west1.run.app"
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ gcloud builds triggers create github \
   --repo-owner="$REPO_OWNER" \
   --tag-pattern="^r[0-9]+$" \
   --build-config="cloudbuild.yaml" \
-  --substitutions="_FIREBASE_DATABASE=(default),_BACKEND_URL=${BACKEND_URL_PROD},_HOSTING_TARGET=beta,_FIREBASE_PROJECT=${PROJECT_ID}" \
+  --substitutions="_FIREBASE_DATABASE=scoreboard-prod,_BACKEND_URL=${BACKEND_URL_BETA},_HOSTING_TARGET=beta,_FIREBASE_PROJECT=${PROJECT_ID}" \
   --description="Deploy to beta on release tag"
 
 echo "→ Creating prod trigger (same release tag, requires manual approval)..."
@@ -76,7 +77,7 @@ gcloud builds triggers create github \
   --repo-owner="$REPO_OWNER" \
   --tag-pattern="^r[0-9]+$" \
   --build-config="cloudbuild.yaml" \
-  --substitutions="_FIREBASE_DATABASE=(default),_BACKEND_URL=${BACKEND_URL_PROD},_HOSTING_TARGET=prod,_FIREBASE_PROJECT=${PROJECT_ID}" \
+  --substitutions="_FIREBASE_DATABASE=scoreboard-prod,_BACKEND_URL=${BACKEND_URL_PROD},_HOSTING_TARGET=prod,_FIREBASE_PROJECT=${PROJECT_ID}" \
   --require-approval \
   --description="Deploy to prod on release tag (requires approval)"
 

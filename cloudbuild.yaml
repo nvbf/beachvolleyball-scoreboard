@@ -1,7 +1,8 @@
 # Cloud Build pipeline for beachvolleyball-scoreboard
 #
 # Substitution variables (set per-trigger):
-#   _FIREBASE_DATABASE  — Firestore database name: 'development' (dev) or '(default)' (beta/prod)
+#   _FIREBASE_DATABASE  — Firestore database name: 'development' (dev) or 'scoreboard-prod' (beta/prod).
+#                         Also decides which Firebase project the website uses, see src/firebase/firebase-projects.ts
 #   _BACKEND_URL        — Backend service URL for this environment
 #   _HOSTING_TARGET     — Firebase Hosting site target: 'dev', 'beta', or 'prod'
 #   _FIREBASE_PROJECT   — GCP / Firebase project ID
