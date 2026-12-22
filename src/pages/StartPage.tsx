@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from "@mui/icons-material";
 import { colors } from "../theme";
+import AccountBar from "../components/auth/AccountBar";
 import logo from "../osvb_logo_hi_res.png";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -147,6 +148,8 @@ function StartPage() {
 
   return (
     <Box sx={{ backgroundColor: colors.pageBg, minHeight: "100vh" }}>
+
+      <AccountBar />
 
       {/* Hero */}
       <Box

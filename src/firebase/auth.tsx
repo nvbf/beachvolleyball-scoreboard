@@ -1,80 +1,118 @@
 import {
-    initializeApp,
-    getApps,
-
-} from 'firebase/app';
-import {
+    createUserWithEmailAndPassword,
+    EmailAuthProvider,
+    linkWithCredential,
+    onIdTokenChanged,
+    sendPasswordResetEmail,
     signInAnonymously,
-    onAuthStateChanged,
+    signInWithEmailAndPassword,
+    signOut,
     User,
-    getAuth,
-    signInWithPopup,
-    FacebookAuthProvider,
-    GoogleAuthProvider,
 } from 'firebase/auth';
-import { firebaseConfig } from './firebase-config';
+import { auth } from './firebase-config';
 
-let authUser: User | null = null;
+export interface Account {
+    uid: string;
+    email: string | null;
+}
 
+let pendingAnonymousSignIn: Promise<User | null> | null = null;
+
+/**
+ * Returns the current user, restoring a saved session if there is one.
+ * Falls back to an anonymous user, so the app works without logging in.
+ */
 export async function getAuthUser(): Promise<User | null> {
-    if (!authUser) {
-        await startAnonymousAuth();
+    // Must come first: signInAnonymously replaces a logged-in user.
+    await auth.authStateReady();
+    if (auth.currentUser) {
+        return auth.currentUser;
     }
-    return authUser;
+
+    if (!pendingAnonymousSignIn) {
+        pendingAnonymousSignIn = signInAnonymously(auth)
+            .then((credential) => credential.user)
+            .catch((error) => {
+                console.log("Error in signInAnonymously", error.code, error.message);
+                return null;
+            })
+            .finally(() => {
+                pendingAnonymousSignIn = null;
+            });
+    }
+    return pendingAnonymousSignIn;
 }
 
 export async function getUID(): Promise<string | undefined> {
-    if (!authUser) {
-        await getAuthUser();
-    }
-    return authUser?.uid;
+    return (await getAuthUser())?.uid;
 }
 
-export function init() {
-    if (!getApps().length) {
-        initializeApp(firebaseConfig);
+export async function logIn(email: string, password: string): Promise<void> {
+    await signInWithEmailAndPassword(auth, email, password);
+}
+
+/**
+ * Creates an account. An anonymous user is upgraded in place, which keeps the
+ * uid and with it any tournament access and match events tied to it.
+ */
+export async function register(email: string, password: string): Promise<void> {
+    await auth.authStateReady();
+    if (auth.currentUser?.isAnonymous) {
+        await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password));
+    } else {
+        await createUserWithEmailAndPassword(auth, email, password);
     }
 }
 
-export default async function startAuth(): Promise<User> {
-    return new Promise((resolve, reject) => {
-        init();
-        const provider = new GoogleAuthProvider();
-        signInWithPopup(getAuth(), provider)
-            .then((result) => {
-                resolve(result.user);
-            })
-            .catch((error) => {
-                reject(error);
-            });
+export async function resetPassword(email: string): Promise<void> {
+    try {
+        await sendPasswordResetEmail(auth, email);
+    } catch (error) {
+        // Don't reveal whether an address has an account.
+        if ((error as { code?: string }).code !== 'auth/user-not-found') {
+            throw error;
+        }
+    }
+}
+
+export async function logOut(): Promise<void> {
+    await signOut(auth);
+}
+
+/**
+ * Calls back with the logged-in account, or null for anonymous visitors.
+ * Uses onIdTokenChanged because onAuthStateChanged does not fire when an
+ * anonymous user is upgraded (the uid stays the same).
+ */
+export function subscribeToAccount(callback: (account: Account | null) => void): () => void {
+    return onIdTokenChanged(auth, (user) => {
+        callback(user && !user.isAnonymous ? { uid: user.uid, email: user.email } : null);
     });
 }
 
-let observers: ((user: User | null) => void)[] = [];
-
-export async function startAnonymousAuth(): Promise<User | null> {
-    return new Promise((resolve, reject) => {
-        init();
-        signInAnonymously(getAuth())
-            .catch((error) => {
-                console.log("Error in signInAnonymously", error.code, error.message);
-                throw error;
-            });
-        onAuthStateChanged(getAuth(), (user) => {
-            if (user) {
-                console.log("authStateChangedHandler, we now have a user", user);
-                authUser = user;
-                observers.forEach((observer) => observer(user));
-                resolve(user);
-            } else {
-                authUser = null;
-                console.log("no user returned from authStateChangedHandler!", user);
-                resolve(authUser);
-            }
-        });
-    });
-}
-
-export function addObserverOnLoginStatus(observer: (user: User | null) => void) {
-    observers.push(observer);
+export function authErrorMessage(error: unknown): string {
+    switch ((error as { code?: string } | null)?.code) {
+        case 'auth/invalid-credential':
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+            return 'Wrong email or password.';
+        case 'auth/email-already-in-use':
+            return 'This email already has an account. Log in instead.';
+        case 'auth/invalid-email':
+            return 'Enter a valid email address.';
+        case 'auth/weak-password':
+            return 'Use a password with at least 6 characters.';
+        case 'auth/password-does-not-meet-requirements':
+            return 'The password does not meet the requirements. Try a longer one with mixed characters.';
+        case 'auth/user-disabled':
+            return 'This account has been disabled.';
+        case 'auth/too-many-requests':
+            return 'Too many attempts. Wait a moment and try again.';
+        case 'auth/network-request-failed':
+            return 'No connection. Check your network and try again.';
+        case 'auth/operation-not-allowed':
+            return 'Email login is not available right now.';
+        default:
+            return 'Something went wrong. Try again.';
+    }
 }
