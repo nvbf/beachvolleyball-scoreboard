@@ -3,10 +3,12 @@ import {
     EmailAuthProvider,
     linkWithCredential,
     onIdTokenChanged,
+    reauthenticateWithCredential,
     sendPasswordResetEmail,
     signInAnonymously,
     signInWithEmailAndPassword,
     signOut,
+    updatePassword,
     User,
 } from 'firebase/auth';
 import { auth } from './firebase-config';
@@ -15,6 +17,8 @@ export interface Account {
     uid: string;
     email: string | null;
 }
+
+export type Role = 'user' | 'admin' | 'owner';
 
 let pendingAnonymousSignIn: Promise<User | null> | null = null;
 
@@ -73,6 +77,25 @@ export async function resetPassword(email: string): Promise<void> {
             throw error;
         }
     }
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    const user = auth.currentUser;
+    if (!user?.email) {
+        throw new Error('Not logged in');
+    }
+    // Firebase requires a recent login, and this stops someone using an unlocked device.
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
+    await updatePassword(user, newPassword);
+}
+
+/**
+ * The role of the logged-in user, for deciding what to show. The backend does
+ * its own check. Refreshes the token, since a saved one may hold an old role.
+ */
+export async function getRole(): Promise<Role> {
+    const role = (await auth.currentUser?.getIdTokenResult(true))?.claims.role;
+    return role === 'admin' || role === 'owner' ? role : 'user';
 }
 
 export async function logOut(): Promise<void> {

@@ -3,12 +3,14 @@ import {
     createUserWithEmailAndPassword,
     linkWithCredential,
     onIdTokenChanged,
+    reauthenticateWithCredential,
     sendPasswordResetEmail,
     signInAnonymously,
     signInWithEmailAndPassword,
     signOut,
+    updatePassword,
 } from "firebase/auth";
-import { authErrorMessage, getUID, logIn, logOut, register, resetPassword, subscribeToAccount } from "../src/firebase/auth";
+import { authErrorMessage, changePassword, getRole, getUID, logIn, logOut, register, resetPassword, subscribeToAccount } from "../src/firebase/auth";
 
 const { auth } = vi.hoisted(() => ({
     auth: { currentUser: null as any, authStateReady: vi.fn() },
@@ -20,6 +22,8 @@ vi.mock("firebase/auth", () => ({
     EmailAuthProvider: { credential: (email: string, password: string) => ({ email, password }) },
     linkWithCredential: vi.fn(),
     onIdTokenChanged: vi.fn(),
+    reauthenticateWithCredential: vi.fn(),
+    updatePassword: vi.fn(),
     sendPasswordResetEmail: vi.fn(),
     signInAnonymously: vi.fn(),
     signInWithEmailAndPassword: vi.fn(),
@@ -97,4 +101,29 @@ it("reports anonymous users as not logged in", () => {
 it("explains known errors and has a fallback", () => {
     expect(authErrorMessage({ code: "auth/invalid-credential" })).toBe("Wrong email or password.");
     expect(authErrorMessage(new Error("x"))).toBe("Something went wrong. Try again.");
+});
+
+describe("changePassword", () => {
+    it("checks the current password before setting the new one", async () => {
+        auth.currentUser = loggedIn;
+        await changePassword("old", "new123");
+        expect(reauthenticateWithCredential).toHaveBeenCalledWith(loggedIn, { email: "a@b.no", password: "old" });
+        expect(updatePassword).toHaveBeenCalledWith(loggedIn, "new123");
+    });
+
+    it("keeps the password when the current one is wrong", async () => {
+        auth.currentUser = loggedIn;
+        vi.mocked(reauthenticateWithCredential).mockRejectedValue({ code: "auth/invalid-credential" });
+        await expect(changePassword("bad", "new123")).rejects.toEqual({ code: "auth/invalid-credential" });
+        expect(updatePassword).not.toHaveBeenCalled();
+    });
+});
+
+it("reads the role from a fresh token and ignores unknown values", async () => {
+    const getIdTokenResult = vi.fn().mockResolvedValue({ claims: { role: "admin" } });
+    auth.currentUser = { ...loggedIn, getIdTokenResult };
+    expect(await getRole()).toBe("admin");
+    expect(getIdTokenResult).toHaveBeenCalledWith(true);
+    getIdTokenResult.mockResolvedValue({ claims: { role: "bogus" } });
+    expect(await getRole()).toBe("user");
 });
