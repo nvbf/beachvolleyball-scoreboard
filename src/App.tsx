@@ -12,6 +12,7 @@ import TournamentView from "./pages/TournamentView";
 import GrantAdminAccess from "./pages/GrantAdminAccess";
 import ClaimAccess from "./pages/ClaimAccess";
 import DemoMatch from "./pages/DemoMatch";
+import UserAdmin from "./pages/UserAdmin";
 
 const App: React.FC = () => {
   return (
@@ -29,6 +30,7 @@ const App: React.FC = () => {
         <Route path="/tournamentdisplay" element={<TournamentDisplay />} />
         <Route path="/get-access/:accessCode" element={<GrantAdminAccess />} />
         <Route path="/claim-access/:tournamentSlug" element={<ClaimAccess />} />
+        <Route path="/admin" element={<UserAdmin />} />
         <Route path="/demo" element={<DemoMatch />} />
       </Routes>
     </BrowserRouter>
